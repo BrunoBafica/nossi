@@ -1,0 +1,69 @@
+name: CI/CD
+on:
+  push: { branches: [main] }
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, testes e build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test -- --watch=false
+      - run: npm run typecheck:rules
+      - run: npm audit --audit-level=high --omit=dev
+        continue-on-error: true   # vira bloqueante quando a base estiver limpa
+      - run: npm run build
+      - run: npm run build:demo
+      - uses: actions/upload-artifact@v4
+        with: { name: dist, path: dist/rotina-filhos/browser }
+
+  rules:
+    name: Regras do Firestore (emulador)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npm run test:rules
+
+  deploy:
+    name: Publicar no Firebase Hosting
+    if: github.ref == 'refs/heads/main'
+    needs: [quality, rules]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: dist/rotina-filhos/browser }
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          channelId: live
+          projectId: filhos-financas
+
+  deploy-rules:
+    name: Publicar regras do Firestore (opcional)
+    # Ative criando a variável de repositório DEPLOY_RULES=true e o secret GCP_SA_KEY (veja o guia).
+    if: github.ref == 'refs/heads/main' && vars.DEPLOY_RULES == 'true'
+    needs: [rules]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: google-github-actions/auth@v2
+        with: { credentials_json: '${{ secrets.GCP_SA_KEY }}' }
+      - run: npx --yes firebase-tools deploy --only firestore:rules --project filhos-financas

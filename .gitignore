@@ -1,0 +1,9 @@
+
+# credenciais — nunca versionar
+*-firebase-adminsdk-*.json
+.angular
+.env
+.env.*
+dist
+node_modules
+service-account*.json
