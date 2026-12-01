@@ -426,3 +426,22 @@ O admin **não edita** dados das famílias (as regras proíbem).
 
 ### Limites de escala (veja LEVANTAMENTO-ESCALABILIDADE.md)
 O painel lê todas as famílias no navegador do admin (registros dos últimos 90 dias). Funciona bem até algumas centenas de famílias; acima disso, troque por contadores agregados mantidos por Cloud Functions/BigQuery. Último acesso e estado do 2FA dos usuários só existem no Firebase Authentication (não estão no Firestore).
+
+## 20. Subir no GitHub e publicar no Firebase (comandos)
+**GitHub** (o projeto já vem com Git: branch `main` + branch `feat/nossi-painel-admin`, ou use `nossi.bundle`):
+```bash
+# 1) crie um repositório VAZIO no GitHub (ex.: BrunoBafica/nossi), sem README
+git remote add origin https://github.com/BrunoBafica/nossi.git
+git push -u origin main feat/nossi-painel-admin
+gh pr create --base main --head feat/nossi-painel-admin --title "feat: Nossi com painel de administrador" --fill
+```
+**Firebase** (projeto `filhos-financas`):
+```bash
+npm ci
+npx firebase-tools login
+npx firebase-tools deploy --only firestore:rules,firestore:indexes --project filhos-financas   # antes do 1º login do admin
+npm run build
+npx firebase-tools deploy --only hosting --project filhos-financas
+```
+Console Firebase: Authentication → Método de login → habilite **E-mail/senha**; para o 2FA habilite **Identity Platform** (TOTP). Em Authentication → Configurações → Domínios autorizados confirme `filhos-financas.web.app`. Depois crie o admin (seção 19).
+Link do site após o deploy: `https://filhos-financas.web.app`.
