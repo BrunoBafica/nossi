@@ -12,7 +12,7 @@ import { Component, input } from '@angular/core';
           <stop offset="1" stop-color="#DB2777" />
         </linearGradient>
       </defs>
-      <path d="M22 84V50a28 28 0 0 1 56 0v34" fill="none" [attr.stroke]="'url(#' + gid + ')'" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M22 84V50a28 28 0 0 1 56 0v34" fill="none" [attr.stroke]="onDark() ? '#fff' : 'url(#' + gid + ')'" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" />
       <circle cx="50" cy="55" r="9.5" fill="#FBBF24" />
       <path d="M36.5 84a13.5 13.5 0 0 1 27 0z" fill="#FBBF24" />
     </svg>
@@ -21,6 +21,8 @@ import { Component, input } from '@angular/core';
 })
 export class LogoComponent {
   size = input(34);
+  /** Sobre fundo escuro/colorido: arco branco (o degradê some no roxo). */
+  onDark = input(false);
   private static n = 0;
   protected gid = `nossi-g${LogoComponent.n++}`;
 }

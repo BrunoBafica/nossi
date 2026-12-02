@@ -52,5 +52,6 @@ export const routes: Routes = [
       { path: '**', redirectTo: '' },
     ],
   },
+  { path: 'acao', children: [] },
   { path: '**', redirectTo: '' },
 ];

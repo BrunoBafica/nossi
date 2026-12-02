@@ -38,7 +38,7 @@ describe('telas (smoke) com dados de exemplo', () => {
     const f = TestBed.createComponent(OverviewComponent);
     await f.whenStable();
     const t = f.nativeElement.textContent as string;
-    expect(t).toContain('Olá, Demo!');
+    expect(t).toContain('Demo');
     expect(t).toContain('Saldo da família');
     expect(t).toContain('Ana');
     expect(t).toContain('Pedro');
@@ -104,7 +104,7 @@ describe('login e componentes de autenticação', () => {
     TestBed.configureTestingModule({ providers: demoProviders() });
     const f = TestBed.createComponent(VerifyEmailComponent);
     await f.whenStable();
-    expect(f.nativeElement.textContent).toContain('Confirme seu e-mail');
+    expect(f.nativeElement.textContent).toContain('confirmar seu e-mail');
     f.destroy();
   });
 

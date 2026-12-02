@@ -32,5 +32,8 @@ export class AuthService {
   async logout() { this.status.set('out'); }
   async deleteAccount() { this.status.set('out'); }
   async resendVerification() {}
+  async verifyEmailCode(_code: string) {}
+  async checkResetCode(_code: string) { return 'voce@exemplo.com'; }
+  async confirmReset(_code: string, _password: string) {}
   async refresh() { if (this.status() === 'unverified') this.status.set('mfa-setup'); }
 }

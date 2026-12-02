@@ -1,5 +1,6 @@
-import { Component, computed, effect, inject } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ActionHandlerComponent } from './features/action';
 import { AdminService } from './core/admin.service';
 import { AdminPasswordComponent } from './features/admin/admin-password';
 import { AdminShellComponent } from './features/admin/admin-shell';
@@ -18,9 +19,11 @@ import { IconComponent } from './ui/icon';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, AuthComponent, VerifyEmailComponent, MfaSetupComponent, OnboardingComponent, IconComponent, AuthShellComponent, LogoComponent, ToastsComponent, AdminShellComponent, AdminPasswordComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, AuthComponent, VerifyEmailComponent, MfaSetupComponent, OnboardingComponent, IconComponent, AuthShellComponent, LogoComponent, ToastsComponent, AdminShellComponent, AdminPasswordComponent, ActionHandlerComponent],
   template: `
-    @if (admin.ready()) {
+    @if (actionMode()) {
+      <app-auth-shell [step]="0"><app-action-handler /></app-auth-shell>
+    } @else if (admin.ready()) {
       <app-admin-shell />
     } @else if (inShell()) {
       <div class="shell">
@@ -97,8 +100,13 @@ export class App {
   });
   protected readonly inShell = computed(() => this.auth.status() === 'ok' && this.family.status() === 'ready' && !this.admin.isAdmin());
 
+  private readonly url = signal(this.router.url);
+  /** Links dos e-mails (confirmar e-mail, redefinir senha) abrem uma página própria, com a cara do app. */
+  protected readonly actionMode = computed(() => this.url().startsWith('/acao'));
+
   constructor() {
+    this.router.events.subscribe((e) => { if (e instanceof NavigationEnd) this.url.set(e.urlAfterRedirects); });
     // Administrador liberado sempre cai no painel.
-    effect(() => { if (this.admin.ready() && !this.router.url.startsWith('/admin')) void this.router.navigateByUrl('/admin'); });
+    effect(() => { if (this.admin.ready() && !this.actionMode() && !this.router.url.startsWith('/admin')) void this.router.navigateByUrl('/admin'); });
   }
 }

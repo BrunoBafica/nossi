@@ -15,12 +15,21 @@ import { RingComponent } from '../ui/ring';
   imports: [BrlPipe, RouterLink, BarChartComponent, IconComponent, MonthNavComponent, RingComponent],
   template: `
     <section class="hero-banner">
-      <div>
-        <h1>Olá, {{ first() }}! 👋</h1>
-        <p>@if (rows().length) { em {{ monthTxt() }}, sua família cumpriu <b>{{ avgPct() }}%</b> da rotina. } @else { Vamos começar a organizar a rotina da família. }</p>
-        <div style="margin-top:14px"><app-month-nav /></div>
+      <div class="hb-main">
+        <span class="hb-eyebrow">{{ greeting() }}, {{ first() }}</span>
+        <h1>@if (rows().length) { {{ avgPct() }}% da rotina cumprida } @else { Vamos começar a rotina? }</h1>
+        <p>{{ monthTxt() }}@if (rows().length) { · {{ rows().length }} {{ rows().length === 1 ? 'filho acompanhado' : 'filhos acompanhados' }} } @else { · cadastre o primeiro filho para ver os resultados aqui }</p>
+        <div class="hb-nav"><app-month-nav /></div>
       </div>
-      @if (rows().length) { <app-ring class="banner-ring" [value]="avgPct()" [size]="104" color="#fff" /> }
+      @if (rows().length) {
+        <div class="hb-side">
+          <div class="hb-stats">
+            <div><span>Saldo da família</span><b>{{ total().net | brl }}</b></div>
+            <div><span>Dias 100%</span><b>{{ total().full }}</b></div>
+          </div>
+          <app-ring class="banner-ring" [value]="avgPct()" [size]="92" color="#fff" />
+        </div>
+      }
     </section>
 
     @if (!rows().length) {
@@ -76,6 +85,7 @@ export class OverviewComponent {
   private readonly store = inject(StoreService);
   private readonly view = inject(ViewState);
   private readonly auth = inject(AuthService);
+  protected readonly greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
   protected readonly first = () => (this.auth.user()?.displayName ?? '').split(' ')[0] || 'tudo bem';
   protected readonly label = streakLabel;
   protected readonly monthTxt = () => monthLabel(this.view.month());
