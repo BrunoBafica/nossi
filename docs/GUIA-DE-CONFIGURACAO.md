@@ -445,3 +445,24 @@ npx firebase-tools deploy --only hosting --project filhos-financas
 ```
 Console Firebase: Authentication → Método de login → habilite **E-mail/senha**; para o 2FA habilite **Identity Platform** (TOTP). Em Authentication → Configurações → Domínios autorizados confirme `filhos-financas.web.app`. Depois crie o admin (seção 19).
 Link do site após o deploy: `https://filhos-financas.web.app`.
+
+
+## 21. E-mails com a cara do Nossi (confirmação e redefinição de senha)
+O app tem uma página própria para os links dos e-mails (`/acao`). Para os e-mails usarem essa página e o texto do Nossi:
+1. Console Firebase → Authentication → aba **Modelos** (Templates).
+2. Em cada modelo (**Verificação de endereço de e-mail** e **Redefinição de senha**), clique no lápis e:
+   - **Nome do remetente:** `Nossi`
+   - **Assunto** e **mensagem:** use os textos abaixo.
+   - **Personalizar URL de ação:** `https://filhos-financas.web.app/acao`
+3. Salve e envie um e-mail de teste criando uma conta.
+
+**Verificação de e-mail**
+- Assunto: `Confirme seu e-mail no Nossi`
+- Mensagem: `Olá! Falta só um passo para começar no Nossi, o app que organiza a rotina e a mesada dos seus filhos. Toque no link para confirmar seu e-mail: %LINK% Se não foi você, ignore esta mensagem. Equipe Nossi`
+
+**Redefinição de senha**
+- Assunto: `Crie uma nova senha no Nossi`
+- Mensagem: `Olá! Recebemos um pedido para redefinir a senha da sua conta no Nossi. Toque no link para criar uma nova senha: %LINK% Se não foi você, ignore esta mensagem; sua senha continua a mesma. Equipe Nossi`
+
+Limite: o Firebase só aceita texto simples nesses modelos, sem logo nem botões coloridos. Um e-mail com layout próprio (logo, botão, cores) exige enviar por uma Cloud Function e um serviço de e-mail (Resend, SendGrid); isso pede o plano Blaze e entra no item de notificações (WhatsApp/Telegram) do levantamento.
+Também configure o domínio de envio próprio (SPF/DKIM) se quiser que os e-mails saiam de `contato@seudominio` em vez de `noreply@filhos-financas.firebaseapp.com` (Modelos → Personalizar domínio).
