@@ -12,7 +12,7 @@ jobs:
     name: Lint, testes e build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
@@ -30,7 +30,7 @@ jobs:
     name: Regras do Firestore (emulador)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@v4
@@ -44,7 +44,7 @@ jobs:
     needs: [quality, rules]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with: { name: dist, path: dist/rotina-filhos/browser }
       - uses: FirebaseExtended/action-hosting-deploy@v0
@@ -61,7 +61,7 @@ jobs:
     needs: [rules]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: google-github-actions/auth@v2
