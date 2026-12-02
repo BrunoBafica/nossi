@@ -37,7 +37,7 @@
     "@angular/compiler-cli": "^22.3.0",
     "@eslint/js": "^10.0.1",
     "@firebase/rules-unit-testing": "^5.0.2",
-    "@types/node": "^26.6.10",
+    "@types/node": "^26.6.11",
     "angular-eslint": "22.8.0",
     "eslint": "^10.14.0",
     "firebase-admin": "^14.5.1",
