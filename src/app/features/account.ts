@@ -3,6 +3,7 @@ import { AuthService } from '../core/auth.service';
 import { downloadText } from '../core/csv';
 import { inputValue } from '../core/date-utils';
 import { FamilyService } from '../core/family.service';
+import { inviteLink, inviteMessage, mailtoUrl, telegramUrl, whatsappUrl } from '../core/invite-link';
 import { ToastService } from '../core/toast.service';
 import { IconComponent } from '../ui/icon';
 import { LegalDialogComponent } from '../ui/legal-dialog';
@@ -42,13 +43,26 @@ import { LegalDialogComponent } from '../ui/legal-dialog';
 
       <div class="card">
         <h3>Convidar alguém</h3>
-        <p class="muted sm">A pessoa cria a conta com este e-mail, confirma o endereço e entra na família. O convite vale por 7 dias.</p>
+        <p class="muted sm">Gere o convite e envie o link pelo WhatsApp, Telegram ou e-mail. A pessoa cria a conta com o e-mail convidado, confirma o endereço e entra na família. O convite vale por 7 dias. O Nossi não envia a mensagem sozinho.</p>
         <div class="row" style="margin-top:0"><input type="email" placeholder="E-mail do convidado" [value]="email()" (input)="email.set(val($event))"></div>
-        <button class="btn primary" (click)="invite()">Enviar convite</button>
+        <button class="btn primary" (click)="invite()">Gerar convite</button>
         @for (i of family.invites(); track i.email) {
-          <div class="li">
+          <div class="li" style="flex-wrap:wrap">
             <div class="grow"><div>{{ i.email }}</div><div class="muted sm">{{ expiry(i.expiresAt) }}</div></div>
+            <button class="btn sm" (click)="share.set(share() === i.email ? '' : i.email)">{{ share() === i.email ? 'Fechar' : 'Enviar' }}</button>
             <button class="btn sm" (click)="cancel(i.email)">Cancelar</button>
+            @if (share() === i.email) {
+              <div class="sharebox">
+                <p class="muted sm" style="margin:0 0 8px">Escolha como enviar o convite:</p>
+                <div class="row" style="margin:0">
+                  <a class="btn sm" [href]="wa(i.email)" target="_blank" rel="noopener">WhatsApp</a>
+                  <a class="btn sm" [href]="tg(i.email)" target="_blank" rel="noopener">Telegram</a>
+                  <a class="btn sm" [href]="mail(i.email)">E-mail</a>
+                  <button class="btn sm" (click)="copy(i.email)">Copiar mensagem</button>
+                  @if (canShare) { <button class="btn sm" (click)="native(i.email)">Outros apps…</button> }
+                </div>
+              </div>
+            }
           </div>
         }
       </div>
@@ -105,7 +119,20 @@ export class AccountComponent {
   protected invite() {
     const e = this.email().trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(e)) { this.toast.error('E-mail inválido.'); return; }
-    void this.run(async () => { await this.family.invite(e); this.email.set(''); }, 'Convite criado. Peça para a pessoa criar a conta com esse e-mail.');
+    void this.run(async () => { await this.family.invite(e); this.email.set(''); this.share.set(e); }, 'Convite gerado. Agora escolha como enviar.');
+  }
+  protected readonly share = signal('');
+  protected readonly canShare = typeof navigator !== 'undefined' && !!navigator.share;
+  private msg(e: string) { return inviteMessage(this.family.name(), e, inviteLink(e)); }
+  protected wa(e: string) { return whatsappUrl(this.msg(e)); }
+  protected tg(e: string) { return telegramUrl(this.msg(e), inviteLink(e)); }
+  protected mail(e: string) { return mailtoUrl(e, this.family.name(), this.msg(e)); }
+  protected async copy(e: string) {
+    try { await navigator.clipboard.writeText(this.msg(e)); this.toast.ok('Mensagem copiada. É só colar na conversa.'); }
+    catch { this.toast.error('Não foi possível copiar. Use um dos botões de envio.'); }
+  }
+  protected async native(e: string) {
+    try { await navigator.share({ title: 'Convite para o Nossi', text: this.msg(e) }); } catch { /* cancelado */ }
   }
   protected cancel(email: string) { void this.run(() => this.family.cancelInvite(email), 'Convite cancelado.'); }
   protected remove(uid: string, name: string) { if (window.confirm(`Remover ${name} da família?`)) void this.run(() => this.family.removeMember(uid), 'Membro removido.'); }

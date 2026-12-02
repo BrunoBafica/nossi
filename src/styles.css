@@ -285,3 +285,5 @@ textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--border
 .tip{margin:14px 0 0}
 .auth-ic.ok{background:rgba(18,128,92,.14);color:#12805c}.auth-ic.bad{background:rgba(180,35,24,.12);color:#b42318}
 @media (prefers-reduced-motion:reduce){.verify .mail-art,.dots i{animation:none}}
+
+.sharebox{flex-basis:100%;background:var(--surface-2);border-radius:12px;padding:12px;margin-top:6px}
