@@ -1,5 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import {
+  applyActionCode, confirmPasswordReset, verifyPasswordResetCode,
   MultiFactorResolver, TotpMultiFactorGenerator, TotpSecret, User, createUserWithEmailAndPassword,
   deleteUser, getMultiFactorResolver, multiFactor, onAuthStateChanged, sendEmailVerification,
   sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile,
@@ -105,6 +106,11 @@ export class AuthService {
     const u = fbAuth.currentUser;
     if (u) await deleteUser(u);
   }
+
+  /** Links dos e-mails (página /acao): confirmar e-mail e redefinir senha. */
+  verifyEmailCode(code: string) { return applyActionCode(fbAuth, code); }
+  checkResetCode(code: string) { return verifyPasswordResetCode(fbAuth, code); }
+  confirmReset(code: string, password: string) { return confirmPasswordReset(fbAuth, code, password); }
 
   resendVerification() {
     const u = fbAuth.currentUser;

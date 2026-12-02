@@ -9,7 +9,7 @@ import { RingComponent } from './ring';
   template: `
     <div class="auth-page">
       <aside class="hero">
-        <div class="hero-brand"><app-logo [size]="34" /> <span class="wm">nossi</span></div>
+        <div class="hero-brand"><app-logo [size]="34" [onDark]="true" /> <span class="wm">nossi</span></div>
         <div>
           <h2>Rotina, responsabilidade e mesada — tudo em um só lugar.</h2>
           <p class="hero-sub">Acompanhe a rotina de cada filho, registre conquistas e veja o resultado do mês em segundos.</p>

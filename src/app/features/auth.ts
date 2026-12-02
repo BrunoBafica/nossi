@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { AuthService, authMessage, passwordProblem } from '../core/auth.service';
+import { inviteFromUrl } from '../core/invite-link';
 import { FieldComponent } from '../ui/field';
 import { IconComponent } from '../ui/icon';
 import { OtpInputComponent } from '../ui/otp-input';
@@ -58,9 +59,11 @@ type Mode = 'login' | 'register' | 'reset';
 })
 export class AuthComponent {
   protected readonly auth = inject(AuthService);
-  protected readonly mode = signal<Mode>('login');
+  /** Vindo de um link de convite (?convite=email): já abre em "Criar conta" com o e-mail preenchido. */
+  private readonly invited = inviteFromUrl();
+  protected readonly mode = signal<Mode>(this.invited ? 'register' : 'login');
   protected readonly name = signal('');
-  protected readonly email = signal('');
+  protected readonly email = signal(this.invited);
   protected readonly password = signal('');
   protected readonly code = signal('');
   protected readonly error = signal('');
