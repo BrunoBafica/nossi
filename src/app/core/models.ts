@@ -15,6 +15,8 @@ export interface AppState {
   /** Meses fechados (imutáveis), chave `${kidId}|AAAA-MM`. */
   closings: Record<string, Closing>;
   payments: Payment[];
+  /** Investimento e dízimo efetivamente separados (marcados pelos responsáveis). */
+  separations: Separation[];
 }
 export interface MonthRow { d: string; pl: number; done: number; e: number; p: number }
 export interface DayPoint { d: string; pct: number | null; cum: number | null; future: boolean }
@@ -30,3 +32,6 @@ export interface ActCount { id: string; n: string; t: ActivityType; v: number; c
 export interface Closing { kidId: string; month: string; summary: MonthSummary; byAct: ActCount[]; closedAt: number; closedBy: string }
 /** Pagamento registrado (valor em centavos). */
 export interface Payment { id: string; kidId: string; amount: number; date: string; note: string; by: string; createdAt: number }
+/** Marca de que o investimento ou o dízimo de um mês fechado foi separado. Valor em centavos. */
+export type SeparationKind = 'invest' | 'tithe';
+export interface Separation { id: string; kidId: string; month: string; kind: SeparationKind; amount: number; date: string; by: string; createdAt: number }

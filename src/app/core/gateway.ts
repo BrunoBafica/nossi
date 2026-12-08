@@ -1,4 +1,4 @@
-import { Activity, AppState, Closing, DayLog, Kid, Payment } from './models';
+import { Activity, AppState, Closing, DayLog, Kid, Payment, Separation } from './models';
 
 export interface Config { acts: Activity[]; bonus: number }
 
@@ -7,6 +7,7 @@ export interface CoreHandlers {
   config: (c: Config | null) => void;
   closings: (r: Record<string, Closing>) => void;
   payments: (p: Payment[]) => void;
+  separations: (s: Separation[]) => void;
   error: (code: string) => void;
 }
 

@@ -60,6 +60,17 @@ service cloud.firestore {
         && d.by == request.auth.uid;
     }
 
+    function validSeparation(d, id) {
+      return d.keys().hasOnly(['kidId', 'month', 'kind', 'amount', 'date', 'by', 'createdAt'])
+        && d.kidId is string && d.kidId.size() <= 40
+        && d.month is string && d.month.size() == 7
+        && d.kind in ['invest', 'tithe']
+        && id == d.kidId + '_' + d.month + '_' + d.kind
+        && d.amount is int && d.amount > 0 && d.amount <= 100000000
+        && d.date is string && d.date.size() == 10
+        && d.by == request.auth.uid;
+    }
+
     // ---------- ponteiro usuário -> família ----------
     match /users/{uid} {
       allow read: if (verified() && request.auth.uid == uid) || isAdmin();
@@ -150,6 +161,13 @@ service cloud.firestore {
         allow delete: if isOwner(hid);
       }
       // Pagamentos: registros imutáveis. Apenas o dono corrige (apaga).
+      // Investimento/dízimo separados: um registro por filho, mês e tipo. Qualquer responsável marca ou desfaz.
+      match /separations/{id} {
+        allow read: if isMember(hid);
+        allow create: if isMember(hid) && active(hid) && validSeparation(request.resource.data, id);
+        allow update: if false;
+        allow delete: if isMember(hid);
+      }
       match /payments/{id} {
         allow read: if isMember(hid);
         allow create: if isMember(hid) && active(hid) && validPayment(request.resource.data);

@@ -1,4 +1,4 @@
-import { ActCount, Activity, AppState, Closing, DayLog, DayPoint, ItemStat, Kid, MonthRow, MonthSummary, RoutineItem } from './models';
+import { ActCount, Activity, AppState, Closing, DayLog, DayPoint, ItemStat, Kid, MonthRow, MonthSummary, RoutineItem, Separation, SeparationKind } from './models';
 import { weekday, ymd } from './date-utils';
 
 export const logKey = (kidId: string, d: string) => `${kidId}|${d}`;
@@ -141,3 +141,40 @@ export function ledger(s: AppState, kidId: string): { closedNet: number; paid: n
 }
 
 export const streakLabel = (i: { n: number; capped: boolean }) => `${i.n}${i.capped ? '+' : ''}`;
+
+export const separationId = (kidId: string, month: string, kind: SeparationKind) => `${kidId}_${month}_${kind}`;
+
+/** Um mês fechado do filho, com o que deve ser separado e o que já foi. */
+export interface MonthSep { month: string; net: number; split: Split; invest: Separation | null; tithe: Separation | null }
+
+/** Meses fechados do filho (mais recente primeiro), opcionalmente só de um ano ("2026"). */
+export function monthSeps(s: AppState, kidId: string, year?: string): MonthSep[] {
+  const done = new Map(s.separations.filter((x) => x.kidId === kidId).map((x) => [x.id, x]));
+  return Object.values(s.closings)
+    .filter((c) => c.kidId === kidId && (!year || c.month.startsWith(year)))
+    .sort((a, b) => b.month.localeCompare(a.month))
+    .map((c) => ({
+      month: c.month, net: c.summary.net, split: splitNet(c.summary.net),
+      invest: done.get(separationId(kidId, c.month, 'invest')) ?? null,
+      tithe: done.get(separationId(kidId, c.month, 'tithe')) ?? null,
+    }));
+}
+
+/** Montante de um conjunto de meses: o que ganhou, o que já foi guardado/dizimado e o que falta. Centavos. */
+export interface Montante { months: number; earned: number; saved: number; tithed: number; toSave: number; toTithe: number; free: number }
+
+export function montante(rows: MonthSep[]): Montante {
+  const m: Montante = { months: rows.length, earned: 0, saved: 0, tithed: 0, toSave: 0, toTithe: 0, free: 0 };
+  for (const r of rows) {
+    m.earned += r.net;
+    m.free += r.split.free;
+    if (r.invest) m.saved += r.invest.amount; else m.toSave += r.split.invest;
+    if (r.tithe) m.tithed += r.tithe.amount; else m.toTithe += r.split.tithe;
+  }
+  return m;
+}
+
+/** Anos que têm mês fechado do filho, do mais recente para o mais antigo. */
+export function closedYears(s: AppState, kidId: string): string[] {
+  return [...new Set(Object.values(s.closings).filter((c) => c.kidId === kidId).map((c) => c.month.slice(0, 4)))].sort().reverse();
+}

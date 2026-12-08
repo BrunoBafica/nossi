@@ -17,7 +17,7 @@ import { IconComponent } from '../ui/icon';
         <p class="mut">Escolha os dias de cada tarefa. Ela aparece na aba “Hoje” nesses dias.</p>
         @for (i of sorted(); track i.id) {
           <div class="ri">
-            <input type="time" [value]="i.h" (change)="store.patchRoutineItem(k.id, i.id, { h: val($event) || '08:00' })">
+            <input type="time" [value]="i.h" (blur)="commitTime(k.id, i.id, i.h, val($event))" (keydown.enter)="$any($event.target).blur()">
             <input type="text" [value]="i.n" (change)="store.patchRoutineItem(k.id, i.id, { n: val($event) })">
             <span>
               @for (n of week; track n) {
@@ -45,6 +45,12 @@ export class KidRoutineComponent {
   protected readonly week = WEEK_ORDER;
   protected readonly kid = computed(() => this.store.state().kids.find((k) => k.id === this.id()));
   protected readonly sorted = computed(() => [...(this.kid()?.r ?? [])].sort((a, b) => a.h.localeCompare(b.h)));
+
+  /** Só grava (e reordena a lista) quando o campo perde o foco, para dar tempo de terminar de digitar. */
+  protected commitTime(kidId: string, itemId: string, current: string, typed: string) {
+    const h = typed || current;
+    if (h !== current) this.store.patchRoutineItem(kidId, itemId, { h });
+  }
 
   protected remove(id: string) {
     if (!this.confirming()) { this.confirming.set(true); return; }

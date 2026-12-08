@@ -88,6 +88,16 @@ describe('fechamentos e pagamentos', () => {
     await assertFails(deleteDoc(doc(m, 'households', HID, 'payments', 'p1')));
     await assertSucceeds(deleteDoc(doc(d, 'households', HID, 'payments', 'p1')));
   });
+
+  it('separações: um registro por filho/mês/tipo, qualquer responsável marca e desfaz', async () => {
+    const m = as('mae', 'mae@x.com');
+    const sep = { kidId: 'k1', month: '2026-11', kind: 'invest', amount: 1000, date: '2026-12-08', by: 'mae', createdAt: 1 };
+    await assertSucceeds(setDoc(doc(m, 'households', HID, 'separations', 'k1_2026-11_invest'), sep));
+    await assertFails(setDoc(doc(m, 'households', HID, 'separations', 'outro-id'), sep));
+    await assertFails(setDoc(doc(m, 'households', HID, 'separations', 'k1_2026-11_tithe'), { ...sep, kind: 'tithe', amount: 0 }));
+    await assertFails(updateDoc(doc(m, 'households', HID, 'separations', 'k1_2026-11_invest'), { amount: 1 }));
+    await assertSucceeds(deleteDoc(doc(m, 'households', HID, 'separations', 'k1_2026-11_invest')));
+  });
 });
 
 describe('convites e membros', () => {

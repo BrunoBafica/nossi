@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { BrlPipe } from '../core/brl.pipe';
-import { INVEST_PCT, TITHE_PCT, ledger, splitNet } from '../core/calc';
+import { INVEST_PCT, TITHE_PCT, closedYears, ledger, monthSeps, montante } from '../core/calc';
+import { SeparationKind } from '../core/models';
 import { fmtD, inputValue, monthLabel, parseCents, ymd } from '../core/date-utils';
 import { FamilyService } from '../core/family.service';
 import { StoreService } from '../core/store.service';
@@ -10,27 +11,48 @@ import { IconComponent } from '../ui/icon';
   imports: [BrlPipe, IconComponent],
   template: `
     @if (kid(); as k) {
+      <div class="page-h">
+        <h2>Montante de {{ k.n }}</h2>
+        <select class="yearsel" aria-label="Período" [value]="year()" (change)="year.set(val($event))">
+          <option value="">Todo o período</option>
+          @for (y of years(); track y) { <option [value]="y" [selected]="y === year()">{{ y }}</option> }
+        </select>
+      </div>
       <div class="kpis">
-        <div class="kpi"><span class="l">Saldo dos meses fechados</span><span class="v pos">{{ led().closedNet | brl }}</span><span class="d">soma dos fechamentos</span></div>
+        <div class="kpi"><span class="l">Ganhou</span><span class="v pos">{{ mont().earned | brl }}</span><span class="d">{{ mont().months }} {{ mont().months === 1 ? 'mês fechado' : 'meses fechados' }}</span></div>
+        <div class="kpi"><span class="l">Guardado</span><span class="v pos">{{ mont().saved | brl }}</span><span class="d">falta guardar {{ mont().toSave | brl }}</span></div>
+        <div class="kpi"><span class="l">Dizimado</span><span class="v pos">{{ mont().tithed | brl }}</span><span class="d">falta dizimar {{ mont().toTithe | brl }}</span></div>
+        <div class="kpi"><span class="l">Livre para gastar</span><span class="v">{{ mont().free | brl }}</span><span class="d">{{ investPct }}% investir · {{ tithePct }}% dízimo</span></div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><span class="l">Saldo dos meses fechados</span><span class="v pos">{{ led().closedNet | brl }}</span><span class="d">todo o período</span></div>
         <div class="kpi"><span class="l">Já pago</span><span class="v">{{ led().paid | brl }}</span></div>
         <div class="kpi hl"><span class="l">A pagar</span><span class="v">{{ led().due | brl }}</span><span class="d">fechados − pagos</span></div>
       </div>
-      <div class="kpis">
-        <div class="kpi"><span class="l">Investimento acumulado</span><span class="v pos">{{ led().invest | brl }}</span><span class="d">{{ investPct }}% de cada mês fechado</span></div>
-        <div class="kpi"><span class="l">Dízimo acumulado</span><span class="v pos">{{ led().tithe | brl }}</span><span class="d">{{ tithePct }}% de cada mês fechado</span></div>
-        <div class="kpi"><span class="l">Livre para gastar</span><span class="v">{{ led().free | brl }}</span><span class="d">o restante dos meses fechados</span></div>
-      </div>
-      <div class="grid2">
-        <div class="card sc">
+      <div class="card sc">
           <h3>Meses fechados</h3>
           <table>
-            <tr><th>Mês</th><th>Rotina</th><th>Saldo</th><th>Investir</th><th>Dízimo</th><th>Livre</th></tr>
-            @for (c of closed(); track c.month) {
-              <tr><td style="text-transform:capitalize">{{ label(c.month) }}</td><td>{{ c.summary.pct }}%</td><td><b>{{ c.summary.net | brl }}</b></td>
-                <td>{{ part(c.summary.net).invest | brl }}</td><td>{{ part(c.summary.net).tithe | brl }}</td><td>{{ part(c.summary.net).free | brl }}</td></tr>
-            } @empty { <tr><td colspan="6" class="muted">Nenhum mês fechado ainda. Feche o mês na aba Relatório.</td></tr> }
+            <tr><th>Mês</th><th>Saldo</th><th>Investir ({{ investPct }}%)</th><th>Dízimo ({{ tithePct }}%)</th></tr>
+            @for (r of rows(); track r.month) {
+              <tr>
+                <td style="text-transform:capitalize">{{ label(r.month) }}</td>
+                <td><b>{{ r.net | brl }}</b></td>
+                <td>{{ r.split.invest | brl }}
+                  @if (r.split.invest > 0) {
+                    @if (r.invest; as x) { <button class="btn sm" title="Desfazer" (click)="undo(x.id)">✓ Guardado {{ fmt(x.date) }}</button> }
+                    @else { <button class="btn sm primary" (click)="mark(k.id, r.month, 'invest', r.split.invest)">Marcar guardado</button> }
+                  }
+                </td>
+                <td>{{ r.split.tithe | brl }}
+                  @if (r.split.tithe > 0) {
+                    @if (r.tithe; as x) { <button class="btn sm" title="Desfazer" (click)="undo(x.id)">✓ Dizimado {{ fmt(x.date) }}</button> }
+                    @else { <button class="btn sm primary" (click)="mark(k.id, r.month, 'tithe', r.split.tithe)">Marcar dizimado</button> }
+                  }
+                </td>
+              </tr>
+            } @empty { <tr><td colspan="4" class="muted">Nenhum mês fechado ainda. Feche o mês na aba Relatório.</td></tr> }
           </table>
-        </div>
+      </div>
         <div class="card">
           <h3>Registrar pagamento</h3>
           <div class="row" style="margin-top:0">
@@ -42,7 +64,6 @@ import { IconComponent } from '../ui/icon';
           <button class="btn primary" (click)="add(k.id)"><app-icon name="plus" [size]="14" /> Registrar</button>
           <p class="muted sm">Os pagamentos são um registro de controle: o sistema não movimenta dinheiro.</p>
         </div>
-      </div>
       <div class="card sc">
         <h3>Pagamentos</h3>
         <table>
@@ -67,14 +88,15 @@ export class KidFinanceComponent {
   protected readonly val = inputValue;
   protected readonly fmt = fmtD;
   protected readonly label = monthLabel;
-  protected readonly part = splitNet;
+  protected readonly year = signal(ymd(new Date()).slice(0, 4));
   protected readonly investPct = INVEST_PCT;
   protected readonly tithePct = TITHE_PCT;
 
   protected readonly kid = computed(() => this.store.state().kids.find((k) => k.id === this.id()));
   protected readonly led = computed(() => ledger(this.store.state(), this.id()));
-  protected readonly closed = computed(() =>
-    Object.values(this.store.state().closings).filter((c) => c.kidId === this.id()).sort((a, b) => b.month.localeCompare(a.month)));
+  protected readonly years = computed(() => closedYears(this.store.state(), this.id()));
+  protected readonly rows = computed(() => monthSeps(this.store.state(), this.id(), this.year()));
+  protected readonly mont = computed(() => montante(this.rows()));
   protected readonly pays = computed(() => this.store.state().payments.filter((p) => p.kidId === this.id()));
 
   protected add(kidId: string) {
@@ -85,5 +107,7 @@ export class KidFinanceComponent {
     this.store.addPayment(kidId, cents, this.date(), this.note());
     this.amount.set(''); this.note.set('');
   }
+  protected mark(kidId: string, month: string, kind: SeparationKind, amount: number) { this.store.markSeparated(kidId, month, kind, amount); }
+  protected undo(id: string) { if (confirm('Desfazer esta marcação?')) this.store.unmarkSeparated(id); }
   protected remove(id: string) { if (confirm('Apagar este pagamento?')) this.store.removePayment(id); }
 }

@@ -287,3 +287,4 @@ textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--border
 @media (prefers-reduced-motion:reduce){.verify .mail-art,.dots i{animation:none}}
 
 .sharebox{flex-basis:100%;background:var(--surface-2);border-radius:12px;padding:12px;margin-top:6px}
+.yearsel{min-width:160px}
