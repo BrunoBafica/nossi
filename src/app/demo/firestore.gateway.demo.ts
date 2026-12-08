@@ -39,6 +39,7 @@ export class FirestoreGateway implements DataGateway {
       h.config({ acts: structuredClone(this.mem.acts), bonus: this.mem.bonus } as Config);
       h.closings(structuredClone(this.mem.closings));
       h.payments(structuredClone(this.mem.payments));
+      h.separations(structuredClone(this.mem.separations));
     });
     return () => undefined;
   }

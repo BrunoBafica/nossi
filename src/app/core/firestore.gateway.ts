@@ -3,7 +3,7 @@ import {
   DocumentData, QueryDocumentSnapshot, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query,
   serverTimestamp, where, writeBatch,
 } from 'firebase/firestore';
-import { AppState, Closing, DayLog, Kid, Payment } from './models';
+import { AppState, Closing, DayLog, Kid, Payment, Separation } from './models';
 import { db } from './firebase';
 import { Config, CoreHandlers, DataGateway } from './gateway';
 
@@ -22,6 +22,11 @@ const pickPayment = (d: QueryDocumentSnapshot): Payment => {
   return { id: d.id, kidId: x['kidId'], amount: x['amount'], date: x['date'], note: x['note'] ?? '', by: x['by'], createdAt: x['createdAt'] };
 };
 
+const pickSeparation = (d: QueryDocumentSnapshot): Separation => {
+  const x = d.data();
+  return { id: d.id, kidId: x['kidId'], month: x['month'], kind: x['kind'], amount: x['amount'], date: x['date'], by: x['by'], createdAt: x['createdAt'] };
+};
+
 @Injectable({ providedIn: 'root' })
 export class FirestoreGateway implements DataGateway {
   private col(hid: string, name: string) { return collection(db, 'households', hid, name); }
@@ -38,6 +43,7 @@ export class FirestoreGateway implements DataGateway {
         h.closings(rec);
       }, err),
       onSnapshot(query(this.col(hid, 'payments'), orderBy('date', 'desc')), (sn) => h.payments(sn.docs.map(pickPayment)), err),
+      onSnapshot(this.col(hid, 'separations'), (sn) => h.separations(sn.docs.map(pickSeparation)), err),
     ];
     return () => unsubs.forEach((u) => u());
   }
@@ -86,6 +92,10 @@ export class FirestoreGateway implements DataGateway {
     for (const p of next.payments) if (!prevPay.has(p.id)) { const { id, ...data } = p; ops.push((b) => b.set(doc(db, 'households', hid, 'payments', id), data)); }
     for (const p of prev.payments) if (!nextPay.has(p.id)) ops.push((b) => b.delete(doc(db, 'households', hid, 'payments', p.id)));
 
+    const prevSep = new Set(prev.separations.map((x) => x.id)), nextSep = new Set(next.separations.map((x) => x.id));
+    for (const x of next.separations) if (!prevSep.has(x.id)) { const { id, ...data } = x; ops.push((b) => b.set(doc(db, 'households', hid, 'separations', id), data)); }
+    for (const x of prev.separations) if (!nextSep.has(x.id)) ops.push((b) => b.delete(doc(db, 'households', hid, 'separations', x.id)));
+
     for (let i = 0; i < ops.length; i += 400) {
       const batch = writeBatch(db);
       ops.slice(i, i + 400).forEach((op) => op(batch));
@@ -102,8 +112,8 @@ export class FirestoreGateway implements DataGateway {
 
   async exportAll(hid: string) {
     const all = async (name: string) => (await getDocs(this.col(hid, name))).docs.map((d) => ({ id: d.id, ...d.data() }));
-    const [kids, settings, logs, closings, payments] = await Promise.all(['kids', 'settings', 'logs', 'closings', 'payments'].map(all));
-    return { kids, settings, logs, closings, payments };
+    const [kids, settings, logs, closings, payments, separations] = await Promise.all(['kids', 'settings', 'logs', 'closings', 'payments', 'separations'].map(all));
+    return { kids, settings, logs, closings, payments, separations };
   }
 
   async deleteAll(hid: string) {
@@ -114,7 +124,7 @@ export class FirestoreGateway implements DataGateway {
         await b.commit();
       }
     };
-    for (const name of ['logs', 'kids', 'payments', 'closings', 'settings']) await deleteDocs((await getDocs(this.col(hid, name))).docs);
+    for (const name of ['logs', 'kids', 'payments', 'separations', 'closings', 'settings']) await deleteDocs((await getDocs(this.col(hid, name))).docs);
     await deleteDocs((await getDocs(query(collection(db, 'invites'), where('familyId', '==', hid)))).docs);
   }
 }

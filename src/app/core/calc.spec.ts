@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amounts, summarizeMonth } from './calc';
+import { amounts, monthSeps, montante, splitNet, summarizeMonth } from './calc';
 import { AppState, Kid } from './models';
 
 const kid: Kid = {
@@ -7,7 +7,7 @@ const kid: Kid = {
   r: [{ id: 'r1', h: '07:00', n: 'Acordar', d: [1, 2, 3, 4, 5] }, { id: 'r2', h: '08:00', n: 'Cama', d: [1, 2, 3, 4, 5] }],
 };
 const state = (): AppState => ({
-  kids: [kid], bonus: 500, closings: {}, payments: [],
+  kids: [kid], bonus: 500, closings: {}, payments: [], separations: [],
   acts: [{ id: 'a1', n: 'Ajudou', v: 200, t: 'p' }, { id: 'a4', n: 'Desobedeceu', v: 200, t: 'x' }],
   // 2026-11-23 é segunda-feira
   log: { 'k1|2026-11-23': { r: { r1: 1, r2: 1 }, a: { a1: 2, a4: 1 } } },
@@ -94,7 +94,7 @@ describe('calc – fechamento e livro-caixa', () => {
     const m = summarizeMonth(s, kid, '2026-11', '2026-11-23');
     s.closings['k1|2026-11'] = { kidId: 'k1', month: '2026-11', summary: m, byAct: [], closedAt: 1, closedBy: 'u' };
     s.payments.push({ id: 'p1', kidId: 'k1', amount: 300, date: '2026-12-01', note: '', by: 'u', createdAt: 1 });
-    expect(ledger(s, 'k1')).toEqual({ closedNet: 700, paid: 300, due: 400 });
+    expect(ledger(s, 'k1')).toMatchObject({ closedNet: 700, paid: 300, due: 400 });
   });
 
   it('marca a sequência como limitada quando atinge o histórico carregado', () => {
@@ -108,5 +108,42 @@ describe('calc – fechamento e livro-caixa', () => {
     const info = streakInfo(s, all, '2026-11-23');
     expect(info.n).toBe(90);
     expect(info.capped).toBe(true);
+  });
+
+  it('separa 20% para investir e 10% de dízimo do saldo', () => {
+    expect(splitNet(10000)).toEqual({ invest: 2000, tithe: 1000, free: 7000 });
+    expect(splitNet(0)).toEqual({ invest: 0, tithe: 0, free: 0 });
+    expect(splitNet(-500)).toEqual({ invest: 0, tithe: 0, free: 0 });
+  });
+
+  it('arredondamento nunca perde centavos', () => {
+    for (const n of [1, 7, 333, 1234, 99999]) {
+      const x = splitNet(n);
+      expect(x.invest + x.tithe + x.free).toBe(n);
+    }
+  });
+
+  it('soma investimento e dízimo dos meses fechados no livro-caixa', () => {
+    const s = state();
+    const sum = (net: number) => ({ ...summarizeMonth(s, kid, '2026-11', '2026-11-23'), net });
+    s.closings = {
+      'k1|2026-10': { kidId: 'k1', month: '2026-10', summary: sum(10000), byAct: [], closedAt: 0, closedBy: 'x' },
+      'k1|2026-11': { kidId: 'k1', month: '2026-11', summary: sum(5000), byAct: [], closedAt: 0, closedBy: 'x' },
+    };
+    expect(ledger(s, 'k1')).toMatchObject({ closedNet: 15000, invest: 3000, tithe: 1500, free: 10500 });
+  });
+
+  it('montante: separa o que já foi guardado/dizimado do que falta', () => {
+    const s = state();
+    const sum = (net: number) => ({ ...summarizeMonth(s, kid, '2026-11', '2026-11-23'), net });
+    s.closings = {
+      'k1|2026-10': { kidId: 'k1', month: '2026-10', summary: sum(10000), byAct: [], closedAt: 0, closedBy: 'x' },
+      'k1|2026-11': { kidId: 'k1', month: '2026-11', summary: sum(5000), byAct: [], closedAt: 0, closedBy: 'x' },
+      'k1|2025-12': { kidId: 'k1', month: '2025-12', summary: sum(2000), byAct: [], closedAt: 0, closedBy: 'x' },
+    };
+    s.separations = [{ id: 'k1_2026-10_invest', kidId: 'k1', month: '2026-10', kind: 'invest', amount: 2000, date: '2026-12-08', by: 'u', createdAt: 1 }];
+    const m26 = montante(monthSeps(s, 'k1', '2026'));
+    expect(m26).toMatchObject({ months: 2, earned: 15000, saved: 2000, tithed: 0, toSave: 1000, toTithe: 1500, free: 10500 });
+    expect(montante(monthSeps(s, 'k1'))).toMatchObject({ months: 3, earned: 17000 });
   });
 });

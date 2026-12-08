@@ -6,7 +6,7 @@ import { firstOfMonth, lastOfMonth, shiftDay, ymd } from './date-utils';
 import { FamilyService } from './family.service';
 import { Config } from './gateway';
 import { FirestoreGateway } from './firestore.gateway';
-import { Activity, ActivityType, AppState, Closing, DayLog, Kid, Payment, RoutineItem } from './models';
+import { Activity, ActivityType, AppState, Closing, DayLog, Kid, Payment, RoutineItem, Separation, SeparationKind } from './models';
 import { ToastService } from './toast.service';
 import { ViewState } from './view-state';
 
@@ -39,6 +39,7 @@ export class StoreService {
   private readonly logs = signal<Record<string, DayLog>>({});
   private readonly closings = signal<Record<string, Closing>>({});
   private readonly payments = signal<Payment[]>([]);
+  private readonly separations = signal<Separation[]>([]);
   private readonly recs = { recent: {} as Record<string, DayLog>, visible: {} as Record<string, DayLog> };
   private recentRange = { from: '', to: '' };
   private unsubCore?: () => void;
@@ -48,7 +49,7 @@ export class StoreService {
   readonly syncError = signal('');
   readonly state = computed<AppState>(() => ({
     kids: this.kids(), acts: this.config().acts, bonus: this.config().bonus,
-    log: this.logs(), closings: this.closings(), payments: this.payments(),
+    log: this.logs(), closings: this.closings(), payments: this.payments(), separations: this.separations(),
   }));
 
   constructor() {
@@ -124,6 +125,16 @@ export class StoreService {
     this.update((x) => { x.payments = [p, ...x.payments]; });
     this.toast.ok('Pagamento registrado.');
   }
+  /** Marca o investimento ou o dízimo de um mês fechado como separado (valor em centavos). */
+  markSeparated(kidId: string, month: string, kind: SeparationKind, amount: number) {
+    if (amount <= 0) return;
+    const id = `${kidId}_${month}_${kind}`;
+    const x: Separation = { id, kidId, month, kind, amount, date: ymd(new Date()), by: this.uid(), createdAt: Date.now() };
+    this.update((s) => { s.separations = [...s.separations.filter((y) => y.id !== id), x]; });
+    this.toast.ok(kind === 'invest' ? 'Investimento marcado como guardado.' : 'Dízimo marcado como entregue.');
+  }
+  unmarkSeparated(id: string) { this.update((s) => { s.separations = s.separations.filter((y) => y.id !== id); }); }
+
   removePayment(id: string) { this.update((x) => { x.payments = x.payments.filter((p) => p.id !== id); }); }
 
   /** Importa os dados do app antigo (documento families/{código}); converte reais -> centavos. */
@@ -152,6 +163,7 @@ export class StoreService {
     this.config.set({ acts: next.acts, bonus: next.bonus });
     this.closings.set(next.closings);
     this.payments.set(next.payments);
+    this.separations.set(next.separations);
     this.applyLocalLogs(next.log);
     const hid = this.family.householdId();
     if (!hid) return;
@@ -172,7 +184,7 @@ export class StoreService {
   private connect(hid: string | null) {
     this.unsubCore?.(); this.unsubRecent?.(); this.unsubVisible?.();
     this.unsubCore = this.unsubRecent = this.unsubVisible = undefined;
-    this.kids.set([]); this.config.set(defaults()); this.closings.set({}); this.payments.set([]);
+    this.kids.set([]); this.config.set(defaults()); this.closings.set({}); this.payments.set([]); this.separations.set([]);
     this.recs.recent = {}; this.recs.visible = {}; this.logs.set({}); this.syncError.set('');
     if (!hid) return;
     const today = ymd(new Date());
@@ -183,6 +195,7 @@ export class StoreService {
       config: (c) => this.config.set(c ?? defaults()),
       closings: (r) => this.closings.set(r),
       payments: (p) => this.payments.set(p),
+      separations: (x) => this.separations.set(x),
       error: onErr,
     });
     this.unsubRecent = this.gw.watchLogs(hid, this.recentRange.from, this.recentRange.to, (r) => { this.recs.recent = r; this.mergeLogs(); }, onErr);

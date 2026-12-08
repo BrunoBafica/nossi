@@ -31,4 +31,4 @@ const DEFAULT_ACTS: Activity[] = [
   { id: 'a5', n: 'Brigou com irmão(ã)', v: 200, t: 'x' },
   { id: 'a6', n: 'Esqueceu tarefa da rotina', v: 100, t: 'x' },
 ];
-export const initialState = (): AppState => ({ kids: [], acts: structuredClone(DEFAULT_ACTS), bonus: 0, log: {}, closings: {}, payments: [] });
+export const initialState = (): AppState => ({ kids: [], acts: structuredClone(DEFAULT_ACTS), bonus: 0, log: {}, closings: {}, payments: [], separations: [] });
