@@ -112,11 +112,32 @@ export function actCounts(acts: Activity[], m: MonthSummary): ActCount[] {
   return acts.filter((a) => m.cnt[a.id]).map((a) => ({ id: a.id, n: a.n, t: a.t, v: a.v, count: m.cnt[a.id] }));
 }
 
-/** Livro-caixa do filho: saldo dos meses fechados menos pagamentos. Valores em centavos. */
-export function ledger(s: AppState, kidId: string): { closedNet: number; paid: number; due: number } {
-  const closedNet = Object.values(s.closings).filter((c) => c.kidId === kidId).reduce((t, c) => t + c.summary.net, 0);
+/** Educação financeira: percentuais do saldo do mês separados para investir e para o dízimo. */
+export const INVEST_PCT = 20;
+export const TITHE_PCT = 10;
+
+export interface Split { invest: number; tithe: number; free: number }
+
+/** Divide o saldo do mês (centavos). Saldo zero ou negativo não separa nada. O que sobra de arredondamento fica livre. */
+export function splitNet(net: number): Split {
+  if (net <= 0) return { invest: 0, tithe: 0, free: Math.max(net, 0) };
+  const invest = Math.round((net * INVEST_PCT) / 100);
+  const tithe = Math.round((net * TITHE_PCT) / 100);
+  return { invest, tithe, free: net - invest - tithe };
+}
+
+/** Livro-caixa do filho: saldo dos meses fechados menos pagamentos, e quanto já foi separado para investir e dizimar. */
+export function ledger(s: AppState, kidId: string): { closedNet: number; paid: number; due: number; invest: number; tithe: number; free: number } {
+  const closed = Object.values(s.closings).filter((c) => c.kidId === kidId);
+  const closedNet = closed.reduce((t, c) => t + c.summary.net, 0);
   const paid = s.payments.filter((p) => p.kidId === kidId).reduce((t, p) => t + p.amount, 0);
-  return { closedNet, paid, due: closedNet - paid };
+  const parts = closed.map((c) => splitNet(c.summary.net));
+  return {
+    closedNet, paid, due: closedNet - paid,
+    invest: parts.reduce((t, x) => t + x.invest, 0),
+    tithe: parts.reduce((t, x) => t + x.tithe, 0),
+    free: parts.reduce((t, x) => t + x.free, 0),
+  };
 }
 
 export const streakLabel = (i: { n: number; capped: boolean }) => `${i.n}${i.capped ? '+' : ''}`;

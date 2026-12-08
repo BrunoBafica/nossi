@@ -1,6 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { BrlPipe } from '../core/brl.pipe';
-import { actCounts, resolveMonth } from '../core/calc';
+import { INVEST_PCT, TITHE_PCT, actCounts, resolveMonth, splitNet } from '../core/calc';
 import { DS } from '../core/constants';
 import { buildCsv, downloadText } from '../core/csv';
 import { fmtD, weekday, ymd } from '../core/date-utils';
@@ -35,6 +35,15 @@ import { MonthNavComponent } from '../ui/month-nav';
         <div class="kpi"><span class="l">Descontos</span><span class="v neg">{{ m().X | brl }}</span></div>
         <div class="kpi hl"><span class="l">Saldo do mês</span><span class="v">{{ m().net | brl }}</span></div>
       </div>
+      <div class="card edu">
+        <h3>Educação financeira @if (!closed()) { <span class="badge">previsão</span> }</h3>
+        <p class="muted sm">Do saldo do mês, {{ investPct }}% vai para investir e {{ tithePct }}% para o dízimo.</p>
+        <div class="kpis">
+          <div class="kpi"><span class="l">Investir ({{ investPct }}%)</span><span class="v pos">{{ split().invest | brl }}</span></div>
+          <div class="kpi"><span class="l">Dízimo ({{ tithePct }}%)</span><span class="v pos">{{ split().tithe | brl }}</span></div>
+          <div class="kpi hl"><span class="l">Fica livre</span><span class="v">{{ split().free | brl }}</span></div>
+        </div>
+      </div>
       @if (byAct().length) {
         <div class="card sc"><h3>Por atividade</h3><table>
           @for (a of byAct(); track a.id) {
@@ -65,6 +74,9 @@ export class KidMonthComponent {
   private readonly res = computed(() => resolveMonth(this.store.state(), this.kid()!, this.view.month(), ymd(new Date())));
   protected readonly m = computed(() => this.res().m);
   protected readonly closed = computed(() => this.res().closed);
+  protected readonly investPct = INVEST_PCT;
+  protected readonly tithePct = TITHE_PCT;
+  protected readonly split = computed(() => splitNet(this.m().net));
   protected readonly closedOn = computed(() => { const c = this.closed(); return c ? new Date(c.closedAt).toLocaleDateString('pt-BR') : ''; });
   protected readonly byAct = computed(() => this.closed()?.byAct ?? actCounts(this.store.state().acts, this.m()));
 

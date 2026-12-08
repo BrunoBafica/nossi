@@ -1,6 +1,6 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { BrlPipe } from '../core/brl.pipe';
-import { ledger } from '../core/calc';
+import { INVEST_PCT, TITHE_PCT, ledger, splitNet } from '../core/calc';
 import { fmtD, inputValue, monthLabel, parseCents, ymd } from '../core/date-utils';
 import { FamilyService } from '../core/family.service';
 import { StoreService } from '../core/store.service';
@@ -15,14 +15,20 @@ import { IconComponent } from '../ui/icon';
         <div class="kpi"><span class="l">Já pago</span><span class="v">{{ led().paid | brl }}</span></div>
         <div class="kpi hl"><span class="l">A pagar</span><span class="v">{{ led().due | brl }}</span><span class="d">fechados − pagos</span></div>
       </div>
+      <div class="kpis">
+        <div class="kpi"><span class="l">Investimento acumulado</span><span class="v pos">{{ led().invest | brl }}</span><span class="d">{{ investPct }}% de cada mês fechado</span></div>
+        <div class="kpi"><span class="l">Dízimo acumulado</span><span class="v pos">{{ led().tithe | brl }}</span><span class="d">{{ tithePct }}% de cada mês fechado</span></div>
+        <div class="kpi"><span class="l">Livre para gastar</span><span class="v">{{ led().free | brl }}</span><span class="d">o restante dos meses fechados</span></div>
+      </div>
       <div class="grid2">
         <div class="card sc">
           <h3>Meses fechados</h3>
           <table>
-            <tr><th>Mês</th><th>Rotina</th><th>Saldo</th></tr>
+            <tr><th>Mês</th><th>Rotina</th><th>Saldo</th><th>Investir</th><th>Dízimo</th><th>Livre</th></tr>
             @for (c of closed(); track c.month) {
-              <tr><td style="text-transform:capitalize">{{ label(c.month) }}</td><td>{{ c.summary.pct }}%</td><td><b>{{ c.summary.net | brl }}</b></td></tr>
-            } @empty { <tr><td colspan="3" class="muted">Nenhum mês fechado ainda. Feche o mês na aba Relatório.</td></tr> }
+              <tr><td style="text-transform:capitalize">{{ label(c.month) }}</td><td>{{ c.summary.pct }}%</td><td><b>{{ c.summary.net | brl }}</b></td>
+                <td>{{ part(c.summary.net).invest | brl }}</td><td>{{ part(c.summary.net).tithe | brl }}</td><td>{{ part(c.summary.net).free | brl }}</td></tr>
+            } @empty { <tr><td colspan="6" class="muted">Nenhum mês fechado ainda. Feche o mês na aba Relatório.</td></tr> }
           </table>
         </div>
         <div class="card">
@@ -61,6 +67,9 @@ export class KidFinanceComponent {
   protected readonly val = inputValue;
   protected readonly fmt = fmtD;
   protected readonly label = monthLabel;
+  protected readonly part = splitNet;
+  protected readonly investPct = INVEST_PCT;
+  protected readonly tithePct = TITHE_PCT;
 
   protected readonly kid = computed(() => this.store.state().kids.find((k) => k.id === this.id()));
   protected readonly led = computed(() => ledger(this.store.state(), this.id()));
