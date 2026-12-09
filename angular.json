@@ -98,6 +98,14 @@
                 {
                   "replace": "src/app/core/admin-data.service.ts",
                   "with": "src/app/demo/admin-data.service.demo.ts"
+                },
+                {
+                  "replace": "src/app/core/child-access.service.ts",
+                  "with": "src/app/demo/child-access.service.demo.ts"
+                },
+                {
+                  "replace": "src/app/core/viewer.service.ts",
+                  "with": "src/app/demo/viewer.service.demo.ts"
                 }
               ]
             },

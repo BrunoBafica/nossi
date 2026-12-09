@@ -5,6 +5,7 @@ import {
   deleteUser, getMultiFactorResolver, multiFactor, onAuthStateChanged, sendEmailVerification,
   sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile,
 } from 'firebase/auth';
+import { childEmail, isChildEmail } from './child';
 import { fbAuth } from './firebase';
 
 export type AuthStatus = 'loading' | 'out' | 'unverified' | 'mfa-setup' | 'ok';
@@ -41,6 +42,9 @@ export class AuthService {
   /** Preenchido quando o login exige o segundo fator. */
   readonly mfaResolver = signal<MultiFactorResolver | null>(null);
 
+  /** Conta de filho (visualizador): entra com código + PIN, sem e-mail verificado nem 2FA. */
+  readonly isChild = computed(() => isChildEmail(this.user()?.email));
+
   readonly status = computed<AuthStatus>(() => {
     if (!this.ready()) return 'loading';
     if (!this.user()) return 'out';
@@ -76,6 +80,9 @@ export class AuthService {
       throw e;
     }
   }
+
+  /** Login do filho: código + PIN. */
+  async loginChild(code: string, pin: string) { await signInWithEmailAndPassword(fbAuth, childEmail(code), pin); }
 
   async completeMfaLogin(code: string) {
     const r = this.mfaResolver();

@@ -12,6 +12,7 @@ import { AuthComponent } from './features/auth';
 import { MfaSetupComponent } from './features/mfa-setup';
 import { OnboardingComponent } from './features/onboarding';
 import { VerifyEmailComponent } from './features/verify-email';
+import { ChildAppComponent } from './features/child-app';
 import { AuthShellComponent } from './ui/auth-shell';
 import { LogoComponent } from './ui/logo';
 import { ToastsComponent } from './ui/toasts';
@@ -19,9 +20,11 @@ import { IconComponent } from './ui/icon';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, AuthComponent, VerifyEmailComponent, MfaSetupComponent, OnboardingComponent, IconComponent, AuthShellComponent, LogoComponent, ToastsComponent, AdminShellComponent, AdminPasswordComponent, ActionHandlerComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, AuthComponent, VerifyEmailComponent, MfaSetupComponent, OnboardingComponent, IconComponent, AuthShellComponent, LogoComponent, ToastsComponent, AdminShellComponent, AdminPasswordComponent, ActionHandlerComponent, ChildAppComponent],
   template: `
-    @if (actionMode()) {
+    @if (childMode()) {
+      <app-child-app />
+    } @else if (actionMode()) {
       <app-auth-shell [step]="0"><app-action-handler /></app-auth-shell>
     } @else if (admin.ready()) {
       <app-admin-shell />
@@ -103,10 +106,12 @@ export class App {
   private readonly url = signal(this.router.url);
   /** Links dos e-mails (confirmar e-mail, redefinir senha) abrem uma página própria, com a cara do app. */
   protected readonly actionMode = computed(() => this.url().startsWith('/acao'));
+  /** Conta de filho logada, ou a página /crianca (login com código + PIN). */
+  protected readonly childMode = computed(() => this.auth.isChild() || this.url().startsWith('/crianca') || location.pathname.startsWith('/crianca'));
 
   constructor() {
     this.router.events.subscribe((e) => { if (e instanceof NavigationEnd) this.url.set(e.urlAfterRedirects); });
     // Administrador liberado sempre cai no painel.
-    effect(() => { if (this.admin.ready() && !this.actionMode() && !this.router.url.startsWith('/admin')) void this.router.navigateByUrl('/admin'); });
+    effect(() => { if (this.admin.ready() && !this.actionMode() && !this.childMode() && !this.router.url.startsWith('/admin')) void this.router.navigateByUrl('/admin'); });
   }
 }

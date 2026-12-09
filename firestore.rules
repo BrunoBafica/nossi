@@ -23,6 +23,34 @@ service cloud.firestore {
     }
     // Família suspensa pelo admin: somente leitura.
     function active(hid)    { return household(hid).get('adminStatus', 'active') != 'suspended'; }
+    // ---------- visualizador: conta do filho (código + PIN), criada por um responsável ----------
+    // viewers/{uid} = { hid, kidId, n, createdBy, createdAt }. Sem e-mail verificado e sem 2FA, por isso só dá acesso restrito.
+    function viewerLink() { return get(/databases/$(db)/documents/viewers/$(request.auth.uid)).data; }
+    function isViewer(hid) {
+      return request.auth != null
+        && exists(/databases/$(db)/documents/viewers/$(request.auth.uid))
+        && viewerLink().hid == hid;
+    }
+    function viewerKid(hid, kidId) { return isViewer(hid) && viewerLink().kidId == kidId; }
+    function p2(n) { return n < 10 ? '0' + string(n) : string(n); }
+    function dstr(t) { return string(t.year()) + '-' + p2(t.month()) + '-' + p2(t.day()); }
+    // Hoje ou ontem (em UTC, cobrindo a virada do dia no Brasil).
+    function recentDate(d) { return d == dstr(request.time) || d == dstr(request.time - duration.value(1, 'd')); }
+    function validViewer(d) {
+      return d.keys().hasOnly(['hid', 'kidId', 'n', 'createdBy', 'createdAt'])
+        && d.hid is string && d.kidId is string && d.kidId.size() > 0 && d.kidId.size() <= 40
+        && okName(d.n, 60)
+        && d.createdBy == request.auth.uid
+        && d.createdAt is number;
+    }
+    // O filho só marca tarefas (campo r) do próprio dia: nunca mexe em ganhos/descontos (campo a).
+    function viewerLogOk(hid, d, id) {
+      return isViewer(hid) && validLog(d)
+        && d.kidId == viewerLink().kidId
+        && id == d.kidId + '_' + d.date
+        && recentDate(d.date)
+        && d.updatedBy == request.auth.uid;
+    }
     function okName(n, max) { return n is string && n.size() > 0 && n.size() <= max; }
 
     function validKid(d) {
@@ -141,23 +169,25 @@ service cloud.firestore {
       );
 
       match /kids/{id} {
-        allow read: if isMember(hid);
+        allow read: if isMember(hid) || viewerKid(hid, id);
         allow create, update: if isMember(hid) && active(hid) && validKid(request.resource.data);
         allow delete: if isMember(hid); // exclusão (LGPD) não é bloqueada pela suspensão
       }
       match /settings/{id} {
-        allow read: if isMember(hid);
+        allow read: if isMember(hid) || isViewer(hid);
         allow create, update: if isMember(hid) && active(hid) && validConfig(request.resource.data);
         allow delete: if isMember(hid); // exclusão (LGPD) não é bloqueada pela suspensão
       }
       match /logs/{id} {
-        allow read: if isMember(hid);
+        allow read: if isMember(hid) || viewerKid(hid, resource.data.kidId);
         allow create, update: if isMember(hid) && active(hid) && validLog(request.resource.data);
+        allow create: if active(hid) && viewerLogOk(hid, request.resource.data, id) && request.resource.data.a.size() == 0;
+        allow update: if active(hid) && viewerLogOk(hid, request.resource.data, id) && changed().hasOnly(['r', 'updatedBy', 'updatedAt']);
         allow delete: if isMember(hid); // exclusão (LGPD) não é bloqueada pela suspensão
       }
       // Fechamentos mensais: imutáveis (só criar). Apenas o dono reabre (apaga).
       match /closings/{id} {
-        allow read: if isMember(hid);
+        allow read: if isMember(hid) || viewerKid(hid, resource.data.kidId);
         allow create: if isMember(hid) && active(hid) && validClosing(request.resource.data);
         allow update: if false;
         allow delete: if isOwner(hid);
@@ -165,17 +195,25 @@ service cloud.firestore {
       // Pagamentos: registros imutáveis. Apenas o dono corrige (apaga).
       // Investimento/dízimo separados: um registro por filho, mês e tipo. Qualquer responsável marca ou desfaz.
       match /separations/{id} {
-        allow read: if isMember(hid);
+        allow read: if isMember(hid) || viewerKid(hid, resource.data.kidId);
         allow create: if isMember(hid) && active(hid) && validSeparation(request.resource.data, id);
         allow update: if false;
         allow delete: if isMember(hid);
       }
       match /payments/{id} {
-        allow read: if isMember(hid);
+        allow read: if isMember(hid) || viewerKid(hid, resource.data.kidId);
         allow create: if isMember(hid) && active(hid) && validPayment(request.resource.data);
         allow update: if false;
         allow delete: if isOwner(hid);
       }
+    }
+
+    // ---------- acesso do filho ----------
+    match /viewers/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || isMember(resource.data.hid));
+      allow create: if isMember(request.resource.data.hid) && active(request.resource.data.hid) && validViewer(request.resource.data);
+      allow update: if false;
+      allow delete: if isMember(resource.data.hid);
     }
 
     // ---------- administração ----------

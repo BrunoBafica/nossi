@@ -320,3 +320,14 @@ textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--border
   .print-sheet .box { display: inline-block; width: 14px; height: 14px; border: 1.5px solid #333; border-radius: 3px; vertical-align: middle; margin-right: 4px; }
   .ps-grid td .box { margin: 0; }
 }
+
+/* ---- Tela do filho ---- */
+.child-wrap { max-width: 720px; margin: 0 auto; padding: 16px; }
+.child-wrap .tabs { display: flex; gap: 4px; overflow-x: auto; margin: 14px 0; }
+.child-wrap .tab { background: none; border: 0; font: inherit; cursor: pointer; white-space: nowrap; }
+.child-wrap .card { margin-bottom: 12px; }
+.child-wrap .card.today { outline: 2px solid var(--primary); }
+.chk.dis { opacity: .6; cursor: default; }
+.wk { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.wk-ic { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--border); display: inline-grid; place-items: center; font-size: 12px; flex: none; }
+.wk-ic.ok { background: var(--primary); border-color: var(--primary); color: #fff; }

@@ -126,5 +126,6 @@ export class FirestoreGateway implements DataGateway {
     };
     for (const name of ['logs', 'kids', 'payments', 'separations', 'closings', 'settings']) await deleteDocs((await getDocs(this.col(hid, name))).docs);
     await deleteDocs((await getDocs(query(collection(db, 'invites'), where('familyId', '==', hid)))).docs);
+    await deleteDocs((await getDocs(query(collection(db, 'viewers'), where('hid', '==', hid)))).docs);
   }
 }
