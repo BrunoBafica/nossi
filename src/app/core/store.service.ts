@@ -71,19 +71,44 @@ export class StoreService {
   }
   renameKid(id: string, n: string) { this.kidOp(id, (k) => { k.n = n.trim() || k.n; }); }
 
-  addRoutineItem(kidId: string) {
-    this.kidOp(kidId, (k) => k.r.push({ id: uid(), h: '08:00', n: 'Nova tarefa', d: [1, 2, 3, 4, 5] }));
+  /** `set`: 'r' = rotina escolar, 'rv' = rotina de férias. */
+  addRoutineItem(kidId: string, set: RoutineSet = 'r') {
+    this.kidOp(kidId, (k) => routineList(k, set).push({ id: uid(), h: '08:00', n: 'Nova tarefa', d: [1, 2, 3, 4, 5] }));
   }
-  patchRoutineItem(kidId: string, itemId: string, patch: Partial<RoutineItem>) {
-    this.kidOp(kidId, (k) => { const i = k.r.find((x) => x.id === itemId); if (i) Object.assign(i, patch); });
+  patchRoutineItem(kidId: string, itemId: string, patch: Partial<RoutineItem>, set: RoutineSet = 'r') {
+    this.kidOp(kidId, (k) => { const i = routineList(k, set).find((x) => x.id === itemId); if (i) Object.assign(i, patch); });
   }
-  toggleRoutineDay(kidId: string, itemId: string, day: number) {
+  toggleRoutineDay(kidId: string, itemId: string, day: number, set: RoutineSet = 'r') {
     this.kidOp(kidId, (k) => {
-      const i = k.r.find((x) => x.id === itemId);
+      const i = routineList(k, set).find((x) => x.id === itemId);
       if (i) i.d = i.d.includes(day) ? i.d.filter((x) => x !== day) : [...i.d, day];
     });
   }
-  removeRoutineItem(kidId: string, itemId: string) { this.kidOp(kidId, (k) => { k.r = k.r.filter((x) => x.id !== itemId); }); }
+  removeRoutineItem(kidId: string, itemId: string, set: RoutineSet = 'r') {
+    this.kidOp(kidId, (k) => { if (set === 'rv') k.rv = (k.rv ?? []).filter((x) => x.id !== itemId); else k.r = k.r.filter((x) => x.id !== itemId); });
+  }
+
+  /** Cria a rotina de férias como cópia da escolar (só se ainda não existir). */
+  createVacationRoutine(kidId: string) { this.kidOp(kidId, (k) => ensureVacation(k)); }
+
+  /** Liga ou desliga o modo férias do filho a partir de hoje. A rotina de férias nasce como cópia da escolar. */
+  setVacation(kidId: string, on: boolean) {
+    const today = ymd(new Date());
+    this.kidOp(kidId, (k) => {
+      const list = [...(k.vac ?? [])];
+      const open = list.findIndex((p) => !p.t);
+      if (on) {
+        if (open >= 0) return;
+        ensureVacation(k);
+        list.push({ f: today });
+      } else {
+        if (open < 0) return;
+        if (list[open].f >= today) list.splice(open, 1); else list[open] = { ...list[open], t: today };
+      }
+      k.vac = list;
+    });
+    this.toast.ok(on ? 'Modo férias ligado.' : 'Voltou para a rotina escolar.');
+  }
 
   addActivity(t: ActivityType) { this.update((s) => { s.acts.push({ id: uid(), n: 'Nova atividade', v: 100, t }); }); }
   patchActivity(id: string, patch: Partial<Activity>) {
@@ -211,3 +236,7 @@ export class StoreService {
     this.unsubVisible = this.gw.watchLogs(hid, from, to, (r) => { this.recs.visible = r; this.mergeLogs(); }, (c) => this.syncError.set(c));
   }
 }
+
+export type RoutineSet = 'r' | 'rv';
+const routineList = (k: Kid, set: RoutineSet): RoutineItem[] => (set === 'rv' ? (k.rv ??= []) : k.r);
+const ensureVacation = (k: Kid) => { k.rv ??= k.r.map((i) => ({ ...i, id: uid(), d: [...i.d] })); };

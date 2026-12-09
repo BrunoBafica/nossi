@@ -1,6 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { getLog, itemsOfDay, streakInfo, streakLabel } from '../core/calc';
+import { getLog, inVacation, itemsOfDay, streakInfo, streakLabel } from '../core/calc';
 import { DN } from '../core/constants';
 import { weekday, ymd } from '../core/date-utils';
 import { StoreService } from '../core/store.service';
@@ -38,6 +38,6 @@ export class KidComponent {
     const it = itemsOfDay(k, today), l = getLog(s, k.id, today);
     const done = it.filter((x) => l.r[x.id]).length;
     const info = streakInfo(s, k, today);
-    return `${DN[weekday(today)]}: ${done}/${it.length} tarefas · ${streakLabel(info)} ${info.n === 1 ? 'dia' : 'dias'} seguidos`;
+    return `${inVacation(k, today) ? 'Férias · ' : ''}${DN[weekday(today)]}: ${done}/${it.length} tarefas · ${streakLabel(info)} ${info.n === 1 ? 'dia' : 'dias'} seguidos`;
   });
 }

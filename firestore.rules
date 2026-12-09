@@ -26,10 +26,12 @@ service cloud.firestore {
     function okName(n, max) { return n is string && n.size() > 0 && n.size() <= max; }
 
     function validKid(d) {
-      return d.keys().hasOnly(['n', 'c', 'r', 'o', 'updatedBy', 'updatedAt'])
+      return d.keys().hasOnly(['n', 'c', 'r', 'rv', 'vac', 'o', 'updatedBy', 'updatedAt'])
         && okName(d.n, 60)
         && d.c is string && d.c.size() <= 9
         && d.r is list && d.r.size() <= 60
+        && (!('rv' in d) || (d.rv is list && d.rv.size() <= 60))
+        && (!('vac' in d) || (d.vac is list && d.vac.size() <= 200))
         && (!('o' in d) || d.o is number);
     }
     function validConfig(d) {

@@ -288,3 +288,35 @@ textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--border
 
 .sharebox{flex-basis:100%;background:var(--surface-2);border-radius:12px;padding:12px;margin-top:6px}
 .yearsel{min-width:160px}
+
+/* ---- Impressão da rotina semanal ---- */
+.print-sheet { display: none; }
+@page { size: A4 landscape; margin: 10mm; }
+@media print {
+  html.printing, html.printing body { background: #fff !important; height: auto !important; overflow: visible !important; }
+  /* Esconde tudo, menos a folha e os elementos que a contêm */
+  html.printing body *:not(.print-sheet):not(.print-sheet *):not(:has(.print-sheet)) { display: none !important; }
+  html.printing body *:has(.print-sheet) { display: block !important; position: static !important; height: auto !important; min-height: 0 !important; max-height: none !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; border: 0 !important; width: auto !important; transform: none !important; }
+  html.printing .print-sheet {
+    display: block; position: static; width: 100%;
+    color: #111; background: #fff; font-family: system-ui, sans-serif; font-size: 12px;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .ps-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 4px solid var(--kc, #4338ca); padding-bottom: 8px; margin-bottom: 10px; }
+  .ps-head h1 { margin: 0; font-size: 22px; }
+  .ps-head p { margin: 4px 0 0; color: #444; }
+  .ps-grid { width: 100%; border-collapse: collapse; }
+  .ps-grid th, .ps-grid td { border: 1px solid #999; padding: 6px 4px; text-align: center; }
+  .ps-grid thead th { background: var(--kc, #4338ca); color: #fff; }
+  .ps-grid .ps-h { width: 56px; font-weight: 700; }
+  .ps-grid .ps-t { text-align: left; padding-left: 8px; }
+  .ps-grid td.off { background: #eee; }
+  .ps-grid tr { break-inside: avoid; }
+  .ps-empty { color: #666; padding: 16px; }
+  .ps-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 14px; break-inside: avoid; }
+  .ps-acts h2 { font-size: 13px; margin: 0 0 6px; border-bottom: 1px solid #999; padding-bottom: 3px; }
+  .ps-acts p { margin: 3px 0; }
+  .ps-foot { margin-top: 12px; color: #555; font-size: 11px; }
+  .print-sheet .box { display: inline-block; width: 14px; height: 14px; border: 1.5px solid #333; border-radius: 3px; vertical-align: middle; margin-right: 4px; }
+  .ps-grid td .box { margin: 0; }
+}
