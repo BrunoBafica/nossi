@@ -4,7 +4,7 @@
  * (precisa de Java e do firebase-tools; veja docs/GUIA-DE-CONFIGURACAO.md)
  */
 import { assertFails, assertSucceeds, initializeTestEnvironment, RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { Timestamp, collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc, arrayUnion, addDoc } from 'firebase/firestore';
+import { Timestamp, collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where, arrayUnion, addDoc } from 'firebase/firestore';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 
@@ -201,5 +201,73 @@ describe('administrador', () => {
     await assertFails(updateDoc(ref, { detail: 'x' }));
     await assertFails(deleteDoc(ref));
     await assertFails(addDoc(collection(db, 'adminLog'), { ...entry, by: 'outro', at: serverTimestamp() }));
+  });
+});
+
+describe('acesso do filho (visualizador)', () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const child = () => env.authenticatedContext('crianca1', { email: 'abc234@kids.nossi.app', email_verified: false }).firestore();
+  const link = { hid: HID, kidId: 'k1', n: 'Ana', createdBy: 'dono', createdAt: 1 };
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'viewers', 'crianca1'), link);
+      await setDoc(doc(db, 'households', HID, 'kids', 'k2'), { n: 'Beto', c: '#111', r: [] });
+      await setDoc(doc(db, 'households', HID, 'settings', 'config'), { acts: [], bonus: 100 });
+      await setDoc(doc(db, 'households', HID, 'logs', `k1_${today}`), { kidId: 'k1', date: today, r: {}, a: { x: 2 } });
+      await setDoc(doc(db, 'households', HID, 'logs', 'k2_2026-11-23'), { kidId: 'k2', date: '2026-11-23', r: {}, a: {} });
+      await setDoc(doc(db, 'households', HID, 'closings', 'k1|2026-10'), closing);
+      await setDoc(doc(db, 'households', HID, 'closings', 'k2|2026-10'), { ...closing, kidId: 'k2' });
+      await setDoc(doc(db, 'households', HID, 'payments', 'p1'), payment);
+    });
+  });
+
+  it('lê só os dados do próprio filho', async () => {
+    const c = child();
+    await assertSucceeds(getDoc(doc(c, 'households', HID, 'kids', 'k1')));
+    await assertFails(getDoc(doc(c, 'households', HID, 'kids', 'k2')));
+    await assertSucceeds(getDoc(doc(c, 'households', HID, 'settings', 'config')));
+    await assertSucceeds(getDocs(query(collection(c, 'households', HID, 'logs'), where('kidId', '==', 'k1'))));
+    await assertFails(getDocs(collection(c, 'households', HID, 'logs')));
+    await assertFails(getDocs(query(collection(c, 'households', HID, 'logs'), where('kidId', '==', 'k2'))));
+    await assertSucceeds(getDocs(query(collection(c, 'households', HID, 'closings'), where('kidId', '==', 'k1'))));
+    await assertFails(getDocs(collection(c, 'households', HID, 'closings')));
+    await assertSucceeds(getDocs(query(collection(c, 'households', HID, 'payments'), where('kidId', '==', 'k1'))));
+    await assertFails(getDoc(doc(c, 'households', HID)));
+  });
+
+  it('não escreve em nada além das próprias tarefas do dia', async () => {
+    const c = child();
+    await assertFails(setDoc(doc(c, 'households', HID, 'kids', 'k1'), kid));
+    await assertFails(setDoc(doc(c, 'households', HID, 'settings', 'config'), { acts: [], bonus: 0 }));
+    await assertFails(addDoc(collection(c, 'households', HID, 'payments'), payment));
+    await assertFails(setDoc(doc(c, 'households', HID, 'closings', 'k1|2026-11'), { ...closing, month: '2026-11' }));
+    await assertFails(setDoc(doc(c, 'viewers', 'outro'), { ...link, createdBy: 'crianca1' }));
+  });
+
+  it('marca tarefas só de hoje/ontem, só do próprio filho e sem mexer em ganhos', async () => {
+    const c = child();
+    const mine = doc(c, 'households', HID, 'logs', `k1_${today}`);
+    await assertSucceeds(setDoc(mine, { kidId: 'k1', date: today, r: { t1: 1 }, a: { x: 2 }, updatedBy: 'crianca1', updatedAt: 1 }));
+    await assertFails(setDoc(mine, { kidId: 'k1', date: today, r: { t1: 1 }, a: { x: 99 }, updatedBy: 'crianca1', updatedAt: 1 }));
+    await assertFails(setDoc(mine, { kidId: 'k1', date: today, r: { t1: 1 }, a: { x: 2 }, updatedBy: 'outro', updatedAt: 1 }));
+    await assertFails(setDoc(doc(c, 'households', HID, 'logs', 'k1_2026-01-05'), { kidId: 'k1', date: '2026-01-05', r: { t1: 1 }, a: {}, updatedBy: 'crianca1', updatedAt: 1 }));
+    await assertFails(setDoc(doc(c, 'households', HID, 'logs', `k2_${today}`), { kidId: 'k2', date: today, r: { t1: 1 }, a: {}, updatedBy: 'crianca1', updatedAt: 1 }));
+    const ontem = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    await assertSucceeds(setDoc(doc(c, 'households', HID, 'logs', `k1_${ontem}`), { kidId: 'k1', date: ontem, r: { t1: 1 }, a: {}, updatedBy: 'crianca1', updatedAt: 1 }));
+    await assertFails(setDoc(doc(c, 'households', HID, 'logs', `k1_${today.slice(0, 8)}01x`), { kidId: 'k1', date: today, r: {}, a: {}, updatedBy: 'crianca1', updatedAt: 1 }));
+  });
+
+  it('só um responsável cria, lista e apaga o acesso do filho', async () => {
+    const mae = as('mae', 'mae@x.com');
+    await assertSucceeds(setDoc(doc(mae, 'viewers', 'nova'), { ...link, createdBy: 'mae' }));
+    await assertSucceeds(getDocs(query(collection(mae, 'viewers'), where('hid', '==', HID))));
+    await assertFails(setDoc(doc(as('estranho', 'e@x.com'), 'viewers', 'x'), { ...link, createdBy: 'estranho' }));
+    await assertFails(setDoc(doc(mae, 'viewers', 'forjado'), { ...link, createdBy: 'dono' }));
+    await assertSucceeds(getDoc(doc(child(), 'viewers', 'crianca1')));
+    await assertFails(getDoc(doc(child(), 'viewers', 'nova')));
+    await assertSucceeds(deleteDoc(doc(mae, 'viewers', 'nova')));
+    await assertFails(deleteDoc(doc(child(), 'viewers', 'crianca1')));
   });
 });

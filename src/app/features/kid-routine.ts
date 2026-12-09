@@ -6,9 +6,10 @@ import { inputValue, ymd } from '../core/date-utils';
 import { RoutineSet, StoreService } from '../core/store.service';
 import { IconComponent } from '../ui/icon';
 import { PrintRoutineComponent } from '../ui/print-routine';
+import { KidAccessComponent } from './kid-access';
 
 @Component({
-  imports: [IconComponent, PrintRoutineComponent],
+  imports: [IconComponent, PrintRoutineComponent, KidAccessComponent],
   template: `
     @if (kid(); as k) {
       <div class="card"><b>Nome</b>
@@ -58,6 +59,7 @@ import { PrintRoutineComponent } from '../ui/print-routine';
         <label class="chk"><input type="checkbox" [checked]="withActs()" (change)="withActs.set($any($event.target).checked)"> Incluir práticas remuneradas e puníveis</label>
         <div class="row"><button class="btn primary" (click)="print()">Imprimir ou salvar PDF</button></div>
       </div>
+      <app-kid-access [kid]="k" />
       <app-print-routine [kid]="k" [routine]="list()" [label]="editing() === 'rv' ? 'Férias' : ''" [acts]="withActs() ? store.state().acts : []" />
       <div class="row">
         <button class="btn dang" (click)="remove(k.id)">{{ confirming() ? 'Toque de novo para apagar' : 'Apagar ' + k.n }}</button>

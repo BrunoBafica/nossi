@@ -34,5 +34,6 @@ export const routes: Routes = [
     ],
   },
   { path: 'acao', children: [] },
+  { path: 'crianca', children: [] },
   { path: '**', redirectTo: '' },
 ];

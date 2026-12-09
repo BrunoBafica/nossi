@@ -1,4 +1,5 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
+import { isChildEmail } from '../core/child';
 import { MultiFactorResolver, TotpSecret, User } from 'firebase/auth';
 
 export type AuthStatus = 'loading' | 'out' | 'unverified' | 'mfa-setup' | 'ok';
@@ -16,6 +17,8 @@ export class AuthService {
   readonly ready = signal(true);
   readonly status = signal<AuthStatus>('ok');
   readonly mfaResolver = signal<MultiFactorResolver | null>(null);
+  readonly isChild = computed(() => isChildEmail(this.user()?.email));
+  async loginChild(code: string, _pin: string) { this.user.set({ uid: 'crianca', email: `${code.toLowerCase()}@kids.nossi.app`, displayName: 'Filho' } as User); this.status.set('ok'); }
 
   async register(n: string, email: string, _p: string) { this.user.set({ uid: 'u1', email, displayName: n } as User); this.status.set('unverified'); }
   async login(email: string, _p: string): Promise<'ok' | 'mfa'> { this.user.set({ uid: 'u1', email, displayName: 'Demo' } as User); this.status.set('ok'); return 'ok'; }
