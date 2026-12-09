@@ -1,10 +1,12 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BrlPipe } from '../core/brl.pipe';
-import { actCounts, amounts, getLog, itemStats, itemsOfDay, resolveMonth, streakInfo, streakLabel } from '../core/calc';
+import { actCounts, amounts, getLog, inVacation, itemStats, itemsOfDay, resolveMonth, routineOn, streakInfo, streakLabel } from '../core/calc';
 import { monthLabel, ymd } from '../core/date-utils';
 import { StoreService } from '../core/store.service';
 import { ViewState } from '../core/view-state';
+import { KidAccessComponent } from './kid-access';
+import { PrintRoutineComponent } from '../ui/print-routine';
 import { BarChartComponent } from '../ui/bar-chart';
 import { IconComponent } from '../ui/icon';
 import { LineChartComponent } from '../ui/line-chart';
@@ -12,7 +14,7 @@ import { MonthNavComponent } from '../ui/month-nav';
 import { RingComponent } from '../ui/ring';
 
 @Component({
-  imports: [BrlPipe, RouterLink, BarChartComponent, LineChartComponent, MonthNavComponent, RingComponent, IconComponent],
+  imports: [BrlPipe, RouterLink, BarChartComponent, LineChartComponent, MonthNavComponent, RingComponent, IconComponent, KidAccessComponent, PrintRoutineComponent],
   template: `
     @if (kid(); as k) {
       <div class="page-h">
@@ -73,16 +75,36 @@ import { RingComponent } from '../ui/ring';
             </div>
           } @empty { <p class="muted">Sem dados suficientes ou tudo em dia. 🎉</p> }
         </div>
+        <div class="card">
+          <b>Imprimir rotina</b>
+          <p class="mut">Gera uma folha com a rotina {{ vac() ? 'de férias' : 'escolar' }} de {{ k.n }} para imprimir ou salvar em PDF. Cada tarefa vem com um quadradinho para marcar.</p>
+          <label class="chk"><input type="checkbox" [checked]="withActs()" (change)="withActs.set($any($event.target).checked)"> Incluir práticas remuneradas e puníveis</label>
+          <div class="row"><button class="btn primary" (click)="print()">Imprimir ou salvar PDF</button></div>
+        </div>
+        <app-kid-access [kid]="k" />
+        <app-print-routine [kid]="k" [routine]="routine()" [label]="vac() ? 'Férias' : ''" [acts]="withActs() ? store.state().acts : []" />
       </div>
     }
   `,
 })
 export class KidDashboardComponent {
-  private readonly store = inject(StoreService);
+  protected readonly store = inject(StoreService);
   private readonly view = inject(ViewState);
   readonly id = input.required<string>();
   protected readonly label = () => monthLabel(this.view.month());
   private readonly today$ = ymd(new Date());
+
+  protected readonly withActs = signal(true);
+  protected readonly vac = computed(() => { const k = this.kid(); return !!k && inVacation(k, this.today$); });
+  protected readonly routine = computed(() => { const k = this.kid(); return k ? routineOn(k, this.today$) : []; });
+
+  /** Marca a página como "em impressão" para esconder o resto e imprime só a folha. */
+  protected print() {
+    const root = document.documentElement;
+    root.classList.add('printing');
+    window.addEventListener('afterprint', () => root.classList.remove('printing'), { once: true });
+    window.print();
+  }
 
   protected readonly kid = computed(() => this.store.state().kids.find((k) => k.id === this.id()));
   protected readonly res = computed(() => resolveMonth(this.store.state(), this.kid()!, this.view.month(), this.today$));
