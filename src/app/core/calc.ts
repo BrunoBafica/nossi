@@ -5,8 +5,14 @@ export const logKey = (kidId: string, d: string) => `${kidId}|${d}`;
 export const getLog = (s: AppState, kidId: string, d: string): DayLog =>
   s.log[logKey(kidId, d)] ?? { r: {}, a: {} };
 
+/** O filho estava em modo férias nesta data? */
+export const inVacation = (k: Kid, d: string): boolean => (k.vac ?? []).some((p) => p.f <= d && (!p.t || d < p.t));
+
+/** Rotina que vale numa data: a de férias dentro de um período de férias, senão a escolar. */
+export const routineOn = (k: Kid, d: string): RoutineItem[] => (inVacation(k, d) ? (k.rv ?? []) : k.r);
+
 export const itemsOfDay = (k: Kid, d: string): RoutineItem[] =>
-  k.r.filter((i) => i.d.includes(weekday(d))).sort((a, b) => a.h.localeCompare(b.h));
+  routineOn(k, d).filter((i) => i.d.includes(weekday(d))).sort((a, b) => a.h.localeCompare(b.h));
 
 /** Retorna [ganhos, descontos] de um dia. */
 export function amounts(l: DayLog, acts: Activity[]): [number, number] {
@@ -81,15 +87,18 @@ export function streakInfo(s: AppState, k: Kid, today: string): { n: number; cap
 export function itemStats(s: AppState, k: Kid, m: string, today: string): ItemStat[] {
   const [y, mo] = m.split('-').map(Number);
   const days = new Date(y, mo, 0).getDate();
-  const stats = k.r.map((i) => ({ id: i.id, h: i.h, n: i.n, planned: 0, done: 0, pct: 0 }));
+  const hasVac = (k.rv ?? []).length > 0;
+  const all = [...k.r, ...(k.rv ?? [])];
+  const stats = all.map((i) => ({ id: i.id, h: i.h, n: hasVac && k.rv?.includes(i) ? `${i.n} (férias)` : i.n, planned: 0, done: 0, pct: 0 }));
   for (let day = 1; day <= days; day++) {
     const d = `${m}-${String(day).padStart(2, '0')}`;
     if (d > today) break;
     const wd = weekday(d);
     const l = getLog(s, k.id, d);
+    const active = routineOn(k, d);
     for (const st of stats) {
-      const item = k.r.find((x) => x.id === st.id)!;
-      if (!item.d.includes(wd)) continue;
+      const item = active.find((x) => x.id === st.id);
+      if (!item || !item.d.includes(wd)) continue;
       st.planned++;
       if (l.r[st.id]) st.done++;
     }

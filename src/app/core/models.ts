@@ -1,5 +1,8 @@
 export interface RoutineItem { id: string; h: string; n: string; d: number[] }
-export interface Kid { id: string; n: string; c: string; r: RoutineItem[]; o?: number }
+/** Período em modo férias: de `f` (inclusive) até `t` (exclusive). Sem `t` = ainda em férias. Datas AAAA-MM-DD. */
+export interface Vacation { f: string; t?: string }
+/** `r` = rotina escolar; `rv` = rotina de férias; `vac` = períodos em que o modo férias esteve ativo. */
+export interface Kid { id: string; n: string; c: string; r: RoutineItem[]; rv?: RoutineItem[]; vac?: Vacation[]; o?: number }
 export type ActivityType = 'p' | 'x';
 /** `v` em centavos. */
 export interface Activity { id: string; n: string; v: number; t: ActivityType }

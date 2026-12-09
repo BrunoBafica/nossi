@@ -1,7 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 import { BrlPipe } from '../core/brl.pipe';
 import { DS, WEEK_ORDER } from '../core/constants';
-import { Activity, Kid } from '../core/models';
+import { Activity, Kid, RoutineItem } from '../core/models';
 import { LogoComponent } from './logo';
 
 /**
@@ -15,7 +15,7 @@ import { LogoComponent } from './logo';
     <section class="print-sheet" [style.--kc]="kid().c">
       <header class="ps-head">
         <div>
-          <h1>Rotina semanal de {{ kid().n }}</h1>
+          <h1>Rotina semanal de {{ kid().n }}@if (label()) { — {{ label() }} }</h1>
           <p>Semana de ____ / ____ / ________ a ____ / ____ / ________</p>
         </div>
         <app-logo [size]="34" />
@@ -62,11 +62,14 @@ import { LogoComponent } from './logo';
 })
 export class PrintRoutineComponent {
   readonly kid = input.required<Kid>();
+  /** Tarefas da folha (escolar ou férias). */
+  readonly routine = input.required<RoutineItem[]>();
+  readonly label = input('');
   /** Atividades a listar no rodapé (vazio para ocultar). */
   readonly acts = input<Activity[]>([]);
   protected readonly ds = DS;
   protected readonly week = WEEK_ORDER;
-  protected readonly items = computed(() => [...this.kid().r].sort((a, b) => a.h.localeCompare(b.h)));
+  protected readonly items = computed(() => [...this.routine()].sort((a, b) => a.h.localeCompare(b.h)));
   protected readonly paid = computed(() => this.acts().filter((a) => a.t === 'p'));
   protected readonly punish = computed(() => this.acts().filter((a) => a.t === 'x'));
 }

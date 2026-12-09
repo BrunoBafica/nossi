@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amounts, monthSeps, montante, splitNet, summarizeMonth } from './calc';
+import { amounts, inVacation, itemsOfDay, monthSeps, montante, splitNet, summarizeMonth } from './calc';
 import { AppState, Kid } from './models';
 
 const kid: Kid = {
@@ -145,5 +145,24 @@ describe('calc – fechamento e livro-caixa', () => {
     const m26 = montante(monthSeps(s, 'k1', '2026'));
     expect(m26).toMatchObject({ months: 2, earned: 15000, saved: 2000, tithed: 0, toSave: 1000, toTithe: 1500, free: 10500 });
     expect(montante(monthSeps(s, 'k1'))).toMatchObject({ months: 3, earned: 17000 });
+  });
+
+  it('modo férias: usa a rotina de férias só dentro do período', () => {
+    const k: Kid = { id: 'k1', n: 'Ana', c: '#fff',
+      r: [{ id: 'e1', h: '07:00', n: 'Escola', d: [1, 2, 3, 4, 5] }],
+      rv: [{ id: 'f1', h: '10:00', n: 'Brincar', d: [1, 2, 3, 4, 5] }],
+      vac: [{ f: '2026-12-10', t: '2026-12-20' }, { f: '2027-01-05' }] };
+    expect(inVacation(k, '2026-12-09')).toBe(false);
+    expect(inVacation(k, '2026-12-10')).toBe(true);
+    expect(inVacation(k, '2026-12-19')).toBe(true);
+    expect(inVacation(k, '2026-12-20')).toBe(false);
+    expect(inVacation(k, '2027-02-01')).toBe(true);
+    expect(itemsOfDay(k, '2026-12-09').map((i) => i.id)).toEqual(['e1']);
+    expect(itemsOfDay(k, '2026-12-11').map((i) => i.id)).toEqual(['f1']);
+    const s = state();
+    s.log['k1|2026-12-11'] = { r: { f1: 1 }, a: {} };
+    const st = itemStats(s, k, '2026-12', '2026-12-18');
+    expect(st.find((x) => x.id === 'f1')).toMatchObject({ planned: 7, done: 1, n: 'Brincar (férias)' });
+    expect(st.find((x) => x.id === 'e1')?.planned).toBe(7);
   });
 });

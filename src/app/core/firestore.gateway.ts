@@ -12,7 +12,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 const pickKid = (d: QueryDocumentSnapshot): Kid => {
   const x = d.data();
-  return { id: d.id, n: x['n'], c: x['c'], r: x['r'] ?? [], o: x['o'] };
+  return { id: d.id, n: x['n'], c: x['c'], r: x['r'] ?? [], rv: x['rv'], vac: x['vac'], o: x['o'] };
 };
 const pickClosing = (x: DocumentData): Closing => ({
   kidId: x['kidId'], month: x['month'], summary: x['summary'], byAct: x['byAct'] ?? [], closedAt: x['closedAt'], closedBy: x['closedBy'],
