@@ -4,9 +4,10 @@ import { DS, WEEK_ORDER } from '../core/constants';
 import { inputValue } from '../core/date-utils';
 import { StoreService } from '../core/store.service';
 import { IconComponent } from '../ui/icon';
+import { PrintRoutineComponent } from '../ui/print-routine';
 
 @Component({
-  imports: [IconComponent],
+  imports: [IconComponent, PrintRoutineComponent],
   template: `
     @if (kid(); as k) {
       <div class="card"><b>Nome</b>
@@ -29,6 +30,13 @@ import { IconComponent } from '../ui/icon';
         }
         <div class="row"><button class="btn primary" (click)="store.addRoutineItem(k.id)"><app-icon name="plus" /> Tarefa</button></div>
       </div>
+      <div class="card">
+        <b>Imprimir rotina</b>
+        <p class="mut">Gera uma folha com a semana de {{ k.n }} para imprimir ou salvar em PDF. Cada tarefa vem com um quadradinho para marcar.</p>
+        <label class="chk"><input type="checkbox" [checked]="withActs()" (change)="withActs.set($any($event.target).checked)"> Incluir práticas remuneradas e puníveis</label>
+        <div class="row"><button class="btn primary" (click)="print()">Imprimir ou salvar PDF</button></div>
+      </div>
+      <app-print-routine [kid]="k" [acts]="withActs() ? store.state().acts : []" />
       <div class="row">
         <button class="btn dang" (click)="remove(k.id)">{{ confirming() ? 'Toque de novo para apagar' : 'Apagar ' + k.n }}</button>
       </div>
@@ -40,6 +48,7 @@ export class KidRoutineComponent {
   private readonly router = inject(Router);
   readonly id = input.required<string>();
   protected readonly confirming = signal(false);
+  protected readonly withActs = signal(true);
   protected readonly val = inputValue;
   protected readonly ds = DS;
   protected readonly week = WEEK_ORDER;
@@ -50,6 +59,14 @@ export class KidRoutineComponent {
   protected commitTime(kidId: string, itemId: string, current: string, typed: string) {
     const h = typed || current;
     if (h !== current) this.store.patchRoutineItem(kidId, itemId, { h });
+  }
+
+  /** Marca a página como "em impressão" para esconder o resto e imprime só a folha. */
+  protected print() {
+    const root = document.documentElement;
+    root.classList.add('printing');
+    window.addEventListener('afterprint', () => root.classList.remove('printing'), { once: true });
+    window.print();
   }
 
   protected remove(id: string) {
